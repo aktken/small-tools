@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Time Memo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f7;color:#24313b;font:14px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}main{max-width:1200px;margin:auto;padding:28px}header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:22px}h1{font-size:27px;letter-spacing:-1px;margin:0}h2{font-size:16px;margin:0}small,.muted{color:#68747e}section{background:white;border:1px solid #dfe3e6;border-radius:10px;padding:20px;margin-bottom:16px}button,input,textarea,select{font:inherit;color:inherit}button,select,input[type=text]{border:1px solid #cbd2d8;border-radius:5px;background:white;padding:7px 12px}button{cursor:pointer}button:hover{background:#edf2f5}button:disabled{opacity:.45;cursor:default}.primary{background:#285b7b;color:white;border-color:#285b7b}.primary:hover{background:#1d4762}input.time{width:115px;font-variant-numeric:tabular-nums}textarea{display:block;width:100%;border:1px solid #cbd2d8;border-radius:6px;padding:10px;resize:vertical;min-height:78px;margin:12px 0}input:focus,textarea:focus,button:focus-visible{outline:2px solid #78a9ce;outline-offset:2px}.spacer{flex:1}.scroll{overflow-x:auto;border:1px solid #dfe3e6;border-radius:6px;margin:14px 0 8px;background:#fafbfc}canvas{display:block;touch-action:pan-y;cursor:crosshair}#status{min-height:24px;color:#80531f}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #e5e8eb;vertical-align:top}th{color:#68747e;font-size:12px;font-weight:600}td.memo{white-space:pre-wrap;overflow-wrap:anywhere}tr.done td.memo{color:#85909a;text-decoration:line-through}tr.selected{background:#edf5fb}td button{padding:3px 7px;font-size:12px}.timecell{font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;color:#285b7b}.timecell:hover{text-decoration:underline}.tablewrap{overflow-x:auto}table{min-width:590px}label{display:inline-flex;align-items:center;gap:6px}input[type=checkbox]{accent-color:#285b7b;width:17px;height:17px}footer{font-size:12px;color:#68747e}#empty{text-align:center;padding:28px;color:#68747e}@media(max-width:650px){main{padding:12px}section{padding:12px}header{gap:12px}}
+</style></head><body><main>
+<header><div><h1>Time Memo <small style="font-size:12px;letter-spacing:0">0.4</small></h1><small>時間軸付きメモ帳</small></div><div class="row"><button id="new">新規</button><button id="import">CSVを開く</button><button class="primary" id="save">CSVを保存</button><input type="file" id="file" accept=".csv,text/csv" hidden></div></header>
+<section><div class="row" style="margin-bottom:12px"><label style="flex:1">案件名 <input type="text" id="project" style="flex:1;min-width:120px" placeholder="任意"></label></div><div class="row" style="margin-bottom:16px"><label style="flex:1">対象URL <input type="text" id="url" style="flex:1;min-width:120px" placeholder="https://…（任意）"></label><button id="openUrl">別タブで開く ↗</button></div><div class="row"><label>全体尺 <input class="time" type="text" id="duration" value="02:00:00" aria-label="全体尺"></label><button id="apply">適用</button><div class="spacer"></div><button id="minus" aria-label="縮小">−</button><span id="zoomLabel">100%</span><button id="plus" aria-label="拡大">＋</button><button id="fit">全体表示</button></div>
+<div class="scroll" id="scroll"><canvas id="timeline" aria-label="時間軸。クリックで一点、ドラッグで範囲を指定。青いIN・OUTハンドルをドラッグして調整。数値入力でも指定できます。"></canvas></div><small>クリック：一点指定 ／ ドラッグ：範囲指定 ／ 青い IN・OUT ハンドル：端点を微調整 ／ 色付きマーカー：登録済みメモ（一覧から選択）</small>
+<div class="row" style="margin-top:20px"><label>IN <input type="text" class="time" id="in" value="00:00:00"></label><label>OUT <input type="text" class="time" id="out" value="00:00:00"></label><button id="point">一点にする</button><span class="muted" id="length"></span><small>↑↓：1秒 ／ Shift＋↑↓：10秒</small></div>
+<textarea id="memo" placeholder="メモを入力…" aria-label="メモ"></textarea><div class="row"><button class="primary" id="add">メモを追加</button><button id="cancel" hidden>編集をキャンセル</button><small>⌘ / Ctrl + Enter で確定</small><div class="spacer"></div><span id="status" role="status"></span></div></section>
+<section><div class="row"><h2>メモ一覧</h2><span class="muted" id="count"></span><div class="spacer"></div><label><input type="checkbox" id="hide">未チェックのみ</label><select id="sort" aria-label="並び順"><option value="asc">時間順</option><option value="desc">時間の逆順</option><option value="id">追加順</option></select><button id="undo" disabled>元に戻す</button><button id="copy">テキストをコピー</button></div>
+<div class="tablewrap"><table><colgroup><col style="width:48px"><col style="width:100px"><col style="width:100px"><col><col style="width:104px"></colgroup><thead><tr><th>済</th><th>IN</th><th>OUT</th><th>メモ</th><th>操作</th></tr></thead><tbody id="list"></tbody></table></div><div id="empty">まだメモがありません。</div></section>
+<footer><span id="filename">新規ファイル</span> · <span id="dirty">未変更</span> ／ CSVに案件名・対象URL・全体尺を保存します。動画再生・オンライン共有なし。データは外部へ送信されません。</footer>
+</main><script>
+'use strict';
+const $=id=>document.getElementById(id), cv=$('timeline'), ctx=cv.getContext('2d');
+let duration=7200, zoom=1, a=0,b=0,notes=[],nextId=1,editing=null,selected=null,dirty=false,history=[],filename='untitled-timememo.csv',drag=null,baseline='[]';
+const fmt=n=>[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':');
+function parseTime(v){v=String(v).trim().replace(/：/g,':');if(!/^\d+(?::\d{1,2}){0,2}$/.test(v))throw Error('時間は秒数、M:SS、HH:MM:SSで入力してください。');const p=v.split(':').map(Number);if(p.length>1&&p.slice(1).some(x=>x>59))throw Error('分・秒は0〜59で指定してください。');const n=p.reduce((x,y)=>x*60+y,0);if(!Number.isSafeInteger(n)||n>3599999)throw Error('時間が大きすぎます。');return n;}
+function msg(t=''){ $('status').textContent=t; }
+function state(){return JSON.stringify([$('project').value,$('url').value,duration,notes.map(({s,e,m,c})=>[s,e,m,c])]);}
+function mark(){dirty=state()!==baseline;$('dirty').textContent=dirty?'未保存の変更あり':'変更なし';}
+for(const id of ['project','url']) $(id).addEventListener('input',mark);
+$('openUrl').onclick=()=>{try{let u=new URL($('url').value.trim());if(!['https:','http:'].includes(u.protocol))throw Error();window.open(u.href,'_blank','noopener,noreferrer');}catch{msg('http または https のURLを入力してください。');}};
+function draft(){return $('memo').value.trim()!==''||editing!==null;}
+function safe(){return !(dirty||draft())||confirm('未保存の変更または入力中のメモがあります。破棄しますか？');}
+window.addEventListener('beforeunload',e=>{if(dirty||draft()){e.preventDefault();e.returnValue='';}});
+function snapshot(){history.push({notes:structuredClone(notes),nextId});if(history.length>50)history.shift();$('undo').disabled=false;}
+function sync(){ $('in').value=fmt(a);$('out').value=fmt(b);$('length').textContent=a===b?'一点指定':`${b-a} 秒間`;draw();}
+function setRange(x,y=x){a=Math.min(x,y);b=Math.max(x,y);sync();}
+function readRange(which){try{let x=parseTime($('in').value),y=parseTime($('out').value);if(which==='in'&&a===b)y=x;if(Math.max(x,y)>duration)throw Error('全体尺を超えています。');setRange(x,y);msg();return true;}catch(e){msg(e.message);return false;}}
+$('in').addEventListener('change',()=>readRange('in'));$('out').addEventListener('change',()=>readRange('out'));$('point').onclick=()=>{try{let x=parseTime($('in').value);if(x>duration)throw Error('全体尺を超えています。');setRange(x);msg();}catch(e){msg(e.message);}};
+$('apply').onclick=()=>{try{const n=parseTime($('duration').value);if(n<1||n<Math.max(b,...notes.map(x=>x.e)))throw Error('全体尺は1秒以上、すべてのメモの終了位置以上にしてください。');duration=n;$('duration').value=fmt(n);resize();mark();msg();}catch(e){msg(e.message);}};
+$('duration').addEventListener('change',()=>$('apply').click());
+$('duration').addEventListener('keydown',e=>{if(e.key==='Enter')$('apply').click();});
+// Keyboard fine adjustment: keep focus and caret; do not swap endpoints.
+for(const id of ['in','out','duration']) $(id).addEventListener('keydown',e=>{
+  if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||!['ArrowUp','ArrowDown'].includes(e.key))return;
+  e.preventDefault();
+  const field=e.currentTarget, caret=field.selectionStart;
+  try{
+    const delta=(e.key==='ArrowUp'?1:-1)*(e.shiftKey?10:1);
+    const value=parseTime(field.value);
+    const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+    if(id==='duration'){
+      field.value=fmt(clamp(value+delta,Math.max(1,b,...notes.map(n=>n.e)),3599999));
+      $('apply').click();
+    }else{
+      const x=parseTime($('in').value),y=parseTime($('out').value);
+      if(x>duration||y>duration||x>y)throw Error('IN・OUTの範囲を確認してください。');
+      if(id==='in'&&x===y)setRange(clamp(x+delta,0,duration));
+      else if(id==='in')setRange(clamp(x+delta,0,y),y);
+      else setRange(x,clamp(y+delta,x,duration));
+      msg();
+      const target=px(id==='in'?a:b), sc=$('scroll');
+      if(target<sc.scrollLeft+14||target>sc.scrollLeft+sc.clientWidth-14)sc.scrollLeft=target-sc.clientWidth/2;
+    }
+    field.setSelectionRange(Math.min(caret??field.value.length,field.value.length),Math.min(caret??field.value.length,field.value.length));
+  }catch(err){msg(err.message);}
+});
+
+let W=1,H=112;const pad=14;
+function resize(){const base=Math.max(200,$('scroll').clientWidth-2);W=Math.min(32700,Math.round(base*zoom));const d=Math.min(devicePixelRatio||1,32700/W,2);cv.style.width=W+'px';cv.style.height=H+'px';cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);$('zoomLabel').textContent=Math.round(W/base*100)+'%';draw();}
+const px=t=>pad+t/duration*(W-2*pad);const time=x=>Math.max(0,Math.min(duration,Math.round((x-pad)/(W-2*pad)*duration)));
+function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#e6ebef';ctx.fillRect(pad,34,W-2*pad,24);let step=[1,2,5,10,15,30,60,120,300,600,900,1800,3600,7200,18000,36000,86400,172800,604800].find(v=>v*(W-2*pad)/duration>=85)||604800;ctx.font='11px sans-serif';ctx.fillStyle='#647481';ctx.strokeStyle='#ccd5dc';ctx.textBaseline='middle';for(let t=0;t<=duration;t+=step){let x=px(t);ctx.beginPath();ctx.moveTo(x,24);ctx.lineTo(x,62);ctx.stroke();ctx.textAlign=t===0?'left':'center';if(t===0||x<W-44)ctx.fillText(fmt(t),x,14);}ctx.textAlign='right';ctx.fillText(fmt(duration),W-pad,14);
+let ends=[-1,-1,-1];for(const n of [...notes].sort((x,y)=>x.s-y.s)){let x=px(n.s),w=Math.max(3,px(n.e)-x);let lane=ends.findIndex(e=>e<x-2);if(lane<0)lane=2;ends[lane]=x+w;ctx.fillStyle=n.id===selected?'#174b70':n.c?'#aab4bc':'#779bb7';ctx.fillRect(x,65+lane*12,w,9);}
+ctx.fillStyle='#3987c5';ctx.globalAlpha=.26;ctx.fillRect(px(a),34,Math.max(2,px(b)-px(a)),24);ctx.globalAlpha=1;
+for(const [t,side,label] of [[a,-1,'IN'],[b,1,'OUT']]){const x=px(t);ctx.fillStyle='#285b7b';ctx.fillRect(x-1,29,2,34);ctx.fillRect(x+(side<0?-12:0),31,12,30);ctx.strokeStyle='#fff';ctx.beginPath();ctx.moveTo(x+side*5,40);ctx.lineTo(x+side*5,52);ctx.stroke();}
+}
+function pointerX(e){return e.clientX-cv.getBoundingClientRect().left;}
+function eventTime(e){return time(pointerX(e));}
+function hitHandle(e){const x=pointerX(e),y=e.clientY-cv.getBoundingClientRect().top;if(y<28||y>64)return null;const A=px(a),B=px(b);if(x>=A-15&&x<=A+2&&x<= (A+B)/2)return 'in';if(x>=B-2&&x<=B+15&&x>= (A+B)/2)return 'out';return null;}
+function updateDrag(e){if(!drag||drag.id!==e.pointerId)return;const t=eventTime(e);if(drag.kind==='new'){setRange(drag.start,t);return;}const delta=Math.round((pointerX(e)-drag.x)*duration/(W-2*pad));if(drag.kind==='in')setRange(Math.max(0,Math.min(drag.b,drag.a+delta)),drag.b);else setRange(drag.a,Math.min(duration,Math.max(drag.a,drag.b+delta)));}
+cv.addEventListener('pointerdown',e=>{if(e.button!==0||drag)return;const kind=hitHandle(e)||'new';drag={id:e.pointerId,kind,start:eventTime(e),x:pointerX(e),a,b};cv.setPointerCapture(e.pointerId);cv.style.cursor=kind==='new'?'crosshair':'ew-resize';if(kind==='new')setRange(drag.start);});
+cv.addEventListener('pointermove',e=>{if(drag)updateDrag(e);else cv.style.cursor=hitHandle(e)?'ew-resize':'crosshair';});
+cv.addEventListener('pointerup',e=>{if(drag&&drag.id===e.pointerId){updateDrag(e);drag=null;cv.style.cursor=hitHandle(e)?'ew-resize':'crosshair';}});
+cv.addEventListener('pointercancel',e=>{if(drag&&drag.id===e.pointerId){const old=drag;drag=null;setRange(old.a,old.b);}});
+cv.addEventListener('lostpointercapture',()=>{drag=null;});
+function changeZoom(z){let target=(a+b)/2;zoom=Math.max(1,Math.min(128,z));resize();$('scroll').scrollLeft=px(target)-$('scroll').clientWidth/2;}
+$('plus').onclick=()=>changeZoom(zoom*2);$('minus').onclick=()=>changeZoom(zoom/2);$('fit').onclick=()=>changeZoom(1);new ResizeObserver(resize).observe($('scroll'));
+function ordered(){let arr=notes.filter(n=>!$('hide').checked||!n.c);return arr.sort((x,y)=>$('sort').value==='id'?x.id-y.id:$('sort').value==='desc'?y.s-x.s||x.id-y.id:x.s-y.s||x.id-y.id);}
+function button(t,fn){let el=document.createElement('button');el.textContent=t;el.onclick=fn;return el;}
+function focusNote(n){selected=n.id;setRange(n.s,n.e);$('scroll').scrollLeft=px(n.s)-$('scroll').clientWidth/2;render();}
+function render(){const list=$('list');list.replaceChildren();const arr=ordered();for(const n of arr){let tr=document.createElement('tr');tr.className=(n.c?'done ':'')+(selected===n.id?'selected':'');let td=()=>tr.appendChild(document.createElement('td'));let check=document.createElement('input');check.type='checkbox';check.checked=n.c;check.setAttribute('aria-label','対応済');check.onchange=()=>{snapshot();n.c=check.checked;changed();};td().append(check);for(const t of [n.s,n.e]){let cell=td();cell.className='timecell';cell.textContent=fmt(t);cell.tabIndex=0;cell.onclick=()=>focusNote(n);cell.onkeydown=e=>{if(e.key==='Enter')focusNote(n);};}let m=td();m.className='memo';m.textContent=n.m;let ops=td();ops.append(button('編集',()=>{if(draft()&&!confirm('入力中のメモを破棄しますか？'))return;editing=n.id;focusNote(n);$('memo').value=n.m;$('add').textContent='変更を確定';$('cancel').hidden=false;$('memo').focus();}),document.createTextNode(' '),button('削除',()=>{if(!confirm('このメモを削除しますか？'))return;snapshot();notes=notes.filter(x=>x.id!==n.id);if(editing===n.id)resetForm();if(selected===n.id)selected=null;changed();}));list.append(tr);}$('empty').hidden=arr.length>0;$('empty').textContent=notes.length?'表示対象のメモがありません。':'まだメモがありません。';$('count').textContent=`${notes.length}件 / ${notes.filter(n=>n.c).length}件済`;$('filename').textContent=filename;draw();}
+function changed(){mark();render();}
+function resetForm(){editing=null;$('memo').value='';$('add').textContent='メモを追加';$('cancel').hidden=true;}
+$('cancel').onclick=resetForm;$('add').onclick=()=>{if(!readRange())return;const m=$('memo').value.trim();if(!m){msg('メモを入力してください。');return;}snapshot();if(editing!==null){let n=notes.find(x=>x.id===editing);if(n)Object.assign(n,{s:a,e:b,m});}else{selected=nextId;notes.push({id:nextId++,s:a,e:b,m,c:false});}resetForm();changed();msg('メモを登録しました。');};
+$('memo').addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();$('add').click();}});$('sort').onchange=render;$('hide').onchange=render;
+$('undo').onclick=()=>{if(!history.length)return;if(draft()&&!confirm('入力中のメモを破棄しますか？'))return;const h=history.pop();notes=h.notes;nextId=h.nextId;resetForm();selected=null;$('undo').disabled=!history.length;changed();msg('直前の変更を元に戻しました。');};
+function csvEscape(s){return '"'+String(s).replace(/"/g,'""')+'"';}
+function exportCsv(){const meta=[$('project').value,$('url').value,fmt(duration)].map(csvEscape).join(',');const rows=[...notes].sort((x,y)=>x.s-y.s||x.id-y.id).map(n=>meta+','+[fmt(n.s),fmt(n.e),csvEscape(n.m),n.c?1:0].join(','));return '\ufeffproject,url,duration,in,out,memo,check\r\n'+(rows.length?rows.join('\r\n'):meta+',,,,')+'\r\n';}
+function defaultName(){let name=$('project').value.trim().replace(/[\x00-\x1f<>:"/\\|?*]/g,'_').replace(/[. ]+$/g,'').replace(/\.csv$/i,'').replace(/(?:-timememo)+$/i,'');return (name||'untitled')+'-timememo.csv';}
+function parseCsv(str){str=str.replace(/^\ufeff/,'');let rows=[],r=[],f='',quoted=false,closed=false;for(let i=0;i<str.length;i++){let c=str[i];if(quoted){if(c==='"'){if(str[i+1]==='"'){f+='"';i++;}else{quoted=false;closed=true;}}else f+=c;}else if(c===','||c==='\n'||c==='\r'){r.push(f);f='';closed=false;if(c!==','){rows.push(r);r=[];if(c==='\r'&&str[i+1]==='\n')i++;}}else if(c==='"'&&!f&&!closed){quoted=true;}else{if(closed||c==='"')throw Error('CSVの引用符が不正です。');f+=c;}}if(quoted)throw Error('CSVの引用符が閉じていません。');if(f||r.length||closed){r.push(f);rows.push(r);}return rows.filter(r=>r.some(x=>x!==''));}
+function decodeCsv(str){let rows=parseCsv(str);let header=(rows.shift()||[]).map(x=>x.trim().toLowerCase()).join(',');let modern=header==='project,url,duration,in,out,memo,check';if(!modern&&header!=='in,out,memo,check')throw Error('CSVの見出しが対応形式ではありません。');let meta=null;let incoming=[];for(const [i,r] of rows.entries()){try{if(r.length!==(modern?7:4))throw Error('列数が不正です。');let fields=r;if(modern){let d=parseTime(r[2]);if(d<1)throw Error('全体尺は1秒以上です。');let m={project:r[0],url:r[1],duration:d};if(meta&&JSON.stringify(meta)!==JSON.stringify(m))throw Error('複数案件または異なるメタ情報が混在しています。');meta=m;fields=r.slice(3);if(fields.every(x=>x===''))continue;}let s=parseTime(fields[0]),e=fields[1].trim()?parseTime(fields[1]):s;let c=fields[3].trim().toLowerCase();if(!['0','1','true','false',''].includes(c))throw Error('checkは0または1にしてください。');if(meta&&Math.max(s,e)>meta.duration)throw Error('メモが全体尺を超えています。');incoming.push({id:incoming.length+1,s:Math.min(s,e),e:Math.max(s,e),m:fields[2],c:c==='1'||c==='true'});}catch(e){throw Error(`データ行 ${i+1}: ${e.message}`);}}return {notes:incoming,meta};}
+$('save').onclick=()=>{if(draft()){msg('入力中のメモを確定またはキャンセルしてください。');return;}let name=prompt('保存するファイル名',defaultName());if(name===null||!name.trim())return;name=name.trim().replace(/\.csv$/i,'').replace(/(?:-timememo)+$/i,'').replace(/[\x00-\x1f<>:"/\\|?*]/g,'_').replace(/[. ]+$/g,'');name=(name||'untitled')+'-timememo.csv';const url=URL.createObjectURL(new Blob([exportCsv()],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);filename=name;baseline=state();mark();render();msg('CSVのダウンロードを開始しました。保存先をご確認ください。');};
+$('import').onclick=()=>{$('file').value='';$('file').click();};$('file').onchange=async()=>{let file=$('file').files[0];if(!file)return;try{let str=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());let incoming=decodeCsv(str);if(!safe())return;notes=incoming.notes;$('project').value=incoming.meta?.project||'';$('url').value=incoming.meta?.url||'';nextId=notes.length+1;filename=file.name;history=[];$('undo').disabled=true;resetForm();selected=null;duration=incoming.meta?.duration??Math.max(7200,...notes.map(n=>n.e));$('duration').value=fmt(duration);a=b=0;zoom=1;$('scroll').scrollLeft=0;baseline=state();sync();resize();changed();msg(incoming.meta?'CSVを読み込みました。':'旧形式CSVを読み込みました。必要に応じて全体尺を設定してください。');}catch(e){msg('読み込み失敗：'+e.message);}};
+$('new').onclick=()=>{if(!safe())return;notes=[];history=[];nextId=1;selected=null;resetForm();$('undo').disabled=true;filename='untitled-timememo.csv';$('project').value='';$('url').value='';duration=7200;$('duration').value=fmt(duration);baseline=state();a=b=0;zoom=1;sync();resize();changed();msg();};
+$('copy').onclick=async()=>{let text=ordered().map(n=>(n.c?'[済] ':'')+fmt(n.s)+(n.s===n.e?'':'〜'+fmt(n.e))+'　'+n.m).join('\n');if(!text){msg('コピーするメモがありません。');return;}try{await navigator.clipboard.writeText(text);msg('コピーしました。');}catch{let ta=document.createElement('textarea');ta.value=text;document.body.append(ta);ta.select();let ok=false;try{ok=document.execCommand('copy');}catch{}ta.remove();if(ok)msg('コピーしました。');else prompt('テキストをコピーしてください。',text);}};
+baseline=state();resize();sync();render();mark();
+</script></body></html>
