@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CSV Viewer</title>
+<style>
+:root{font:13px -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif;color:#252c34;background:#f4f5f6;--line:#dce0e4;--accent:#3166b7}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{background:#fff;border-bottom:1px solid var(--line);padding:12px 18px;display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+.brand{font-size:18px;letter-spacing:-.5px;font-weight:700;white-space:nowrap}.brand i{font-style:normal;color:var(--accent)}
+.fileinfo{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:#52606b}
+button,select,input{font:inherit;color:inherit;border:1px solid #cbd1d8;border-radius:5px;background:white;padding:6px 10px;min-height:32px}
+button{cursor:pointer;white-space:nowrap}button:hover:not(:disabled){background:#eaf1fb;border-color:#8ba8d2}button:disabled{opacity:.4;cursor:default}button.primary{color:white;background:var(--accent);border-color:var(--accent)}button.primary:hover{background:#25579f}
+.mode{display:flex;gap:0;white-space:nowrap}.mode button{border-radius:0}.mode button:first-child{border-radius:5px 0 0 5px}.mode button:last-child{border-radius:0 5px 5px 0;border-left:0}.mode [aria-pressed=true]{background:#e5edf9;color:#23548f;font-weight:600}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 18px;background:#fff;border-bottom:1px solid var(--line)}
+.group{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.group+.group{border-left:1px solid var(--line);padding-left:10px}
+label{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;color:#4a5664}input[type=checkbox]{min-height:0;accent-color:var(--accent)}
+#search{width:210px}.muted{color:#687581}.push{margin-left:auto}
+#editorbar{background:#fff9e9}#editorbar[hidden]{display:none}
+main{flex:1;min-height:0;position:relative;padding:14px 18px;display:flex;flex-direction:column;gap:8px}
+#viewport{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);background:#fff;border-radius:6px;position:relative}
+#empty{height:100%;display:grid;place-items:center;text-align:center;padding:20px;color:#596775}#empty[hidden]{display:none}.emptycard{border:1px dashed #b9c5d2;border-radius:10px;width:min(440px,100%);padding:45px 20px}.emptycard h2{font-size:19px;color:#29394b;margin:8px 0}.emptycard p{margin:0 0 18px;color:#687581}
+.data-table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content;font-size:var(--fs,13px);line-height:1.5}
+.data-table th,.data-table td{border-right:1px solid #e1e5e9;border-bottom:1px solid #e1e5e9;padding:6px 9px;vertical-align:top;white-space:pre;overflow:hidden;text-overflow:ellipsis;max-width:0;text-align:left}
+.data-table.wrap td,.data-table.wrap th{white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:clip}
+.data-table thead th{position:sticky;top:0;z-index:2;background:#eef1f4;font-weight:600;color:#384655;user-select:none;padding-right:21px;vertical-align:top}
+.data-table th.corner,.data-table td.rownum{background:#f5f6f8;position:sticky;left:0;text-align:right;color:#7a8590;font-size:11px;user-select:none;padding-right:8px;z-index:1}.data-table thead th.corner{z-index:3}
+.data-table tbody tr:nth-child(even) td:not(.rownum){background:#fafbfc}.data-table tbody td.cell{cursor:default}.editing .cell{cursor:text!important}
+.data-table tbody td.selected{background:#dbeafe!important}.data-table tbody td.anchor{box-shadow:inset 0 0 0 2px #5180bf}
+.resize{position:absolute;top:0;bottom:0;right:0;width:8px;cursor:col-resize;touch-action:none}.resize:hover{background:#8ba8d2}
+.sort{color:#7d8994;font-size:10px;margin-left:5px}.headtext{cursor:pointer}
+#statusbar{display:flex;gap:14px;flex-wrap:wrap;padding:7px 18px;border-top:1px solid var(--line);background:#fff;font-size:12px;color:#667382}
+#status{color:#245a92}#dragOverlay{display:none;position:absolute;inset:0;background:#e5effbdd;border:3px dashed #467bbf;z-index:10;place-items:center;font-size:20px;color:#245a92;pointer-events:none}body.dragging #dragOverlay{display:grid}
+dialog{border:1px solid #cbd1d8;border-radius:10px;padding:20px;box-shadow:0 12px 45px #0003;max-width:min(560px,95vw);width:450px}dialog::backdrop{background:#1a263750}dialog h3{margin-top:0}dialog textarea{width:100%;min-height:120px;resize:vertical;font:inherit;padding:8px;border:1px solid #b8c4d2;border-radius:5px}dialog .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+#outputmenu{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#printArea{display:none}
+@media(max-width:700px){header,.toolbar{padding:8px 10px}main{padding:8px}#search{width:145px}.group+.group{border:0;padding-left:0}.push{margin-left:0}}
+@media print{@page{margin:12mm}body{height:auto;overflow:visible;background:#fff;display:block}body>*:not(#printArea){display:none!important}#printArea{display:block!important;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif}#printArea table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:var(--printsize,10pt);line-height:1.4}#printArea th,#printArea td{border:1px solid #aab1b8;padding:4px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}#printArea th{background:#eee;print-color-adjust:exact;-webkit-print-color-adjust:exact}#printArea thead{display:table-header-group}#printArea tr{break-inside:avoid}#printArea.nowrap td,#printArea.nowrap th{white-space:pre;overflow:hidden;text-overflow:ellipsis}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand">CSV <i>Viewer</i></div><button id="open" class="primary">ファイルを開く…</button><input id="file" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" hidden>
+<div class="fileinfo" id="filename">ファイル未選択</div>
+<div class="mode"><button id="viewMode" aria-pressed="true">閲覧</button><button id="editMode" aria-pressed="false" data-needs>編集</button></div>
+</header>
+<div class="toolbar">
+<div class="group"><input id="search" type="search" placeholder="表内を検索" aria-label="表内を検索" data-needs><label><input id="header" type="checkbox" checked data-needs> 先頭行を見出しに</label></div>
+<div class="group"><label><input id="wrap" type="checkbox" checked data-needs> 折り返し</label><label>文字 <select id="fontsize" data-needs><option>11</option><option selected>13</option><option>15</option><option>17</option><option>20</option></select></label><button id="resetwidth" data-needs>列幅をリセット</button></div>
+<div class="group"><label>読込 <select id="encoding" data-needs><option value="auto">自動判定</option><option value="utf-8">UTF-8</option><option value="shift_jis">Shift-JIS</option><option value="utf-16le">UTF-16 LE</option><option value="utf-16be">UTF-16 BE</option></select></label><label>区切り <select id="delimiter" data-needs><option value="auto">自動</option><option value=",">カンマ</option><option value="tab">タブ</option><option value=";">セミコロン</option></select></label></div>
+</div>
+<div id="editorbar" class="toolbar" hidden><button id="undo">取り消し</button><button id="addrow">＋ 行</button><button id="delrow">行を削除</button><button id="addcol">＋ 列</button><button id="delcol">列を削除</button><button id="replace">検索・置換</button><span class="muted">セルをダブルクリックして編集 ／ 選択セルへ貼り付け</span></div>
+<div class="toolbar">
+<div class="group"><label>出力範囲 <select id="scope" data-needs><option value="visible">表示中の表</option><option value="all">表全体</option><option value="selection">選択範囲</option></select></label></div>
+<div id="outputmenu"><button id="copytext" data-needs>テキストコピー</button><button id="savecsv" data-needs>CSV保存…</button><button id="savepng" data-needs>PNG保存</button><button id="copypng" data-needs>画像コピー</button><button id="print" data-needs>印刷 / PDF保存</button></div>
+</div>
+<main><div id="viewport"><div id="empty"><div class="emptycard"><div style="font-size:32px;color:#5079aa">▤</div><h2>CSV / TSVをドロップ</h2><p>ファイルはブラウザ内だけで処理します。</p><button id="openempty">ファイルを選択</button></div></div><table id="table" class="data-table" hidden></table></div><div id="dragOverlay">CSVファイルを開く</div></main>
+<footer id="statusbar"><span id="counts">—</span><span id="format"></span><span id="selection"></span><span id="status" role="status"></span><span class="push">列境界をドラッグ：幅調整 ／ ダブルクリック：自動幅 ／ Shift＋クリック：範囲選択</span></footer>
+<div id="printArea"></div>
+<dialog id="celldialog"><h3 id="celltitle">セルを編集</h3><textarea id="cellinput"></textarea><div class="actions"><button id="cancelcell">キャンセル</button><button id="applycell" class="primary">適用</button></div></dialog>
+<dialog id="csvdialog"><h3>CSV保存</h3><p><label>文字コード <select id="outencoding"><option value="bom">UTF-8（BOM付き）</option><option value="utf8">UTF-8</option><option value="sjis">Shift-JIS（Windows互換）</option></select></label></p><div class="actions"><button id="cancelcsv">キャンセル</button><button id="exportcsv" class="primary">保存</button></div></dialog>
+<dialog id="replacedialog"><h3>検索・置換（表全体）</h3><p><label>検索 <input id="findvalue"></label></p><p><label>置換 <input id="replacevalue"></label></p><div class="actions"><button id="cancelreplace">キャンセル</button><button id="applyreplace" class="primary">すべて置換</button></div></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), table=$('table');
+let rows=[],widths=[],fileName='',bytes=null,actualEncoding='',actualDelimiter=',',edited=false,editMode=false,loaded=false,sort=null,selection=null,anchor=null,visible=[],history=[],cellTarget=null,dragDepth=0;
+const colCount=()=>widths.length;
+function status(s){$('status').textContent=s}
+function setTitle(){$('filename').textContent=fileName+(edited?' • 未保存':'');document.title=fileName?fileName+' — CSV Viewer':'CSV Viewer'}
+function colName(i){let s='';for(i++;i;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s}
+function parseCSV(s,d=','){
+ if(!s.length)return [];
+ let out=[],r=[],v='',quoted=false,start=true,ended=false;
+ for(let i=0;i<s.length;i++){let c=s[i];ended=false;
+ if(quoted){if(c==='"'){if(s[i+1]==='"'){v+='"';i++}else quoted=false}else v+=c;continue}
+ if(c==='"'&&start){quoted=true;start=false;continue}
+ if(c===d){r.push(v);v='';start=true;continue}
+ if(c==='\r'||c==='\n'){if(c==='\r'&&s[i+1]==='\n')i++;r.push(v);out.push(r);r=[];v='';start=true;ended=true;continue}
+ v+=c;start=false;
+ }
+ if(quoted)throw new Error('閉じていない引用符があります。CSVの形式を確認してください。');
+ if(!ended){r.push(v);out.push(r)}return out;
+}
+function detectDelimiter(s){let best=',',score=-1;for(const d of [',','\t',';']){try{let rr=parseCSV(s,d).slice(0,30),freq={};for(const r of rr)if(r.length>1)freq[r.length]=(freq[r.length]||0)+1;let x=Math.max(0,...Object.entries(freq).map(([n,k])=>k*100/Math.max(1,rr.length)+Math.min(+n,20)));if(x>score){score=x;best=d}}catch{}}return best}
+function decode(b,mode){let u=new Uint8Array(b),enc=mode;if(enc==='auto'){if(u[0]===255&&u[1]===254)enc='utf-16le';else if(u[0]===254&&u[1]===255)enc='utf-16be';else{try{new TextDecoder('utf-8',{fatal:true}).decode(u);enc='utf-8'}catch{enc='shift_jis'}}}return [new TextDecoder(enc,{fatal:true}).decode(u).replace(/^\uFEFF/,''),enc]}
+function loadBytes(b,name){let [s,e]=decode(b,$('encoding').value),d=$('delimiter').value;d=d==='auto'?detectDelimiter(s):d==='tab'?'\t':d;let rr=parseCSV(s,d);let n=rr.reduce((m,r)=>Math.max(m,r.length),0)||1;
+ rows=rr.map(r=>Array.from({length:n},(_,i)=>r[i]??''));widths=Array(n).fill(120);bytes=b;fileName=name;actualEncoding=e;actualDelimiter=d;edited=false;loaded=true;sort=null;selection=null;anchor=null;history=[];$('search').value='';setMode(false);resetWidths(false);setTitle();render();status('読み込みました')}
+async function openFile(f){if(!f)return;if(edited&&!confirm('未保存の変更があります。別のファイルを開きますか？'))return;try{$('encoding').value='auto';$('delimiter').value='auto';loadBytes(await f.arrayBuffer(),f.name)}catch(e){status(e.message);alert('読み込めませんでした：'+e.message)}}
+function headerOn(){return $('header').checked}
+function dataStart(){return headerOn()&&rows.length?1:0}
+function head(c){return headerOn()&&rows.length?rows[0][c]:colName(c)}
+function computeVisible(){const q=$('search').value.toLocaleLowerCase();visible=rows.map((_,i)=>i).slice(dataStart()).filter(i=>!q||rows[i].some(v=>v.toLocaleLowerCase().includes(q)));if(sort){const {c,dir}=sort;visible.sort((a,b)=>rows[a][c].localeCompare(rows[b][c],'ja',{numeric:true,sensitivity:'base'})*dir||a-b)}}
+function measureContext(){let c=document.createElement('canvas').getContext('2d');c.font=$('fontsize').value+'px -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif';return c}
+function autoWidth(c){let ctx=measureContext(),max=ctx.measureText(head(c)).width+38;for(const r of rows.slice(0,1500))for(const line of (r[c]??'').split(/\r?\n/))max=Math.max(max,ctx.measureText(line).width+22);return Math.round(Math.max(68,Math.min(max,520)))}
+function resetWidths(draw=true){widths=widths.map((_,c)=>autoWidth(c));if(draw)render()}
+function el(tag,cls,txt){let e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
+function render(){document.querySelectorAll('[data-needs]').forEach(e=>e.disabled=!loaded);$('empty').hidden=loaded;table.hidden=!loaded;if(!loaded)return;computeVisible();table.className='data-table'+($('wrap').checked?' wrap':'')+(editMode?' editing':'');table.style.setProperty('--fs',$('fontsize').value+'px');table.replaceChildren();
+ let cg=el('colgroup');let rc=el('col');rc.style.width='48px';cg.append(rc);widths.forEach(w=>{let c=el('col');c.style.width=w+'px';cg.append(c)});table.append(cg);table.style.width=(48+widths.reduce((s,w)=>s+w,0))+'px';
+ let thead=el('thead'),tr=el('tr'),corner=el('th','corner','#');tr.append(corner);
+ widths.forEach((w,c)=>{let h=el('th');h.dataset.c=c;let label=el('span','headtext',head(c));label.title='クリックでソート'+(editMode?' ／ ダブルクリックで見出し編集':'');label.onclick=()=>{if(editMode&&headerOn())return;sort=sort?.c===c?(sort.dir===1?{c,dir:-1}:null):{c,dir:1};clearSelection();render()};label.ondblclick=()=>{if(editMode&&headerOn()&&rows.length)openCell(0,c)};h.append(label);if(sort?.c===c)h.append(el('span','sort',sort.dir===1?'▲':'▼'));let grip=el('span','resize');grip.title='ドラッグで列幅調整、ダブルクリックで自動幅';grip.onpointerdown=e=>resizeStart(e,c);grip.ondblclick=e=>{e.stopPropagation();widths[c]=autoWidth(c);render()};h.append(grip);tr.append(h)});thead.append(tr);table.append(thead);
+ let tb=el('tbody'),frag=document.createDocumentFragment();for(let p=0;p<visible.length;p++){let ri=visible[p],tr=el('tr');let rn=el('td','rownum',String(ri-dataStart()+1));rn.onclick=e=>{anchor={p,c:0};selection={p1:p,p2:p,c1:0,c2:colCount()-1};paintSelection()};tr.append(rn);for(let c=0;c<colCount();c++){let td=el('td','cell',rows[ri][c]??'');td.dataset.p=p;td.dataset.c=c;td.title=rows[ri][c]??'';td.onclick=e=>choose(p,c,e.shiftKey);td.ondblclick=()=>{if(editMode)openCell(ri,c)};tr.append(td)}frag.append(tr)}tb.append(frag);table.append(tb);paintSelection();
+ $('counts').textContent=visible.length+' / '+Math.max(0,rows.length-dataStart())+' 行 × '+colCount()+' 列';$('format').textContent=actualEncoding.toUpperCase()+' ｜ '+(actualDelimiter==='\t'?'タブ':actualDelimiter===';'?'セミコロン':'カンマ');$('undo').disabled=!history.length;
+}
+function resizeStart(e,c){if(e.button!==0)return;e.preventDefault();let start=e.clientX,old=widths[c],grip=e.currentTarget;grip.setPointerCapture(e.pointerId);function move(ev){widths[c]=Math.round(Math.max(45,Math.min(1600,old+ev.clientX-start)));table.querySelectorAll('col')[c+1].style.width=widths[c]+'px';table.style.width=(48+widths.reduce((s,w)=>s+w,0))+'px'}function end(){grip.removeEventListener('pointermove',move);grip.removeEventListener('pointerup',end);grip.removeEventListener('pointercancel',end)}grip.addEventListener('pointermove',move);grip.addEventListener('pointerup',end);grip.addEventListener('pointercancel',end)}
+function choose(p,c,shift){if(!shift||!anchor)anchor={p,c};selection={p1:Math.min(p,anchor.p),p2:Math.max(p,anchor.p),c1:Math.min(c,anchor.c),c2:Math.max(c,anchor.c)};paintSelection()}
+function clearSelection(){selection=null;anchor=null}
+function paintSelection(){for(const td of table.querySelectorAll('.selected,.anchor'))td.classList.remove('selected','anchor');if(selection){for(let p=selection.p1;p<=selection.p2;p++){let tr=table.tBodies[0]?.rows[p];if(!tr)continue;for(let c=selection.c1;c<=selection.c2;c++)tr.cells[c+1]?.classList.add('selected')}if(anchor)table.tBodies[0]?.rows[anchor.p]?.cells[anchor.c+1]?.classList.add('anchor')}$('selection').textContent=selection?(selection.p2-selection.p1+1)+'行 × '+(selection.c2-selection.c1+1)+'列 選択中':''}
+function setMode(v){editMode=v;$('viewMode').setAttribute('aria-pressed',!v);$('editMode').setAttribute('aria-pressed',v);$('editorbar').hidden=!v;if(loaded)render()}
+function snapshot(){history.push({rows:rows.map(r=>r.slice()),widths:widths.slice(),edited});if(history.length>20)history.shift()}
+function changed(){edited=true;clearSelection();sort=null;setTitle();render()}
+function openCell(r,c){cellTarget={r,c};$('celltitle').textContent=(r<dataStart()?'見出し':r-dataStart()+1+'行')+' / '+colName(c)+'列';$('cellinput').value=rows[r][c];$('celldialog').showModal();$('cellinput').focus()}
+function getOutput(){let mode=$('scope').value,cols=widths.map((_,i)=>i),indices=mode==='all'?rows.map((_,i)=>i).slice(dataStart()):visible;if(mode==='selection'){if(!selection)throw new Error('先にセル範囲を選択してください。');indices=visible.slice(selection.p1,selection.p2+1);cols=cols.slice(selection.c1,selection.c2+1)}let h=headerOn()&&rows.length?cols.map(c=>head(c)):null;return {h,data:indices.map(i=>cols.map(c=>rows[i][c])),w:cols.map(c=>widths[c])}}
+function csvQuote(s,d){s=String(s??'');return s.includes(d)||/["\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+function serialize(o,d){return (o.h?[o.h,...o.data]:o.data).map(r=>r.map(v=>csvQuote(v,d)).join(d)).join('\r\n')}
+function download(blob,name){let url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+function outName(ext){return (fileName.replace(/\.[^.]+$/,'')||'table')+($('scope').value==='all'?'':'-view')+'.'+ext}
+let sjisMap;function encodeSJIS(s){if(!sjisMap){sjisMap=new Map();let dec=new TextDecoder('shift_jis',{fatal:true});function add(arr){try{let x=dec.decode(Uint8Array.from(arr));if([...x].length===1&&!sjisMap.has(x))sjisMap.set(x,arr)}catch{}}for(let a=0;a<256;a++)add([a]);for(let a=0x81;a<=0xfc;a++){if(a>0x9f&&a<0xe0)continue;for(let b=0x40;b<=0xfc;b++){if(b!==0x7f)add([a,b])}}}let b=[];for(const x of s){let v=sjisMap.get(x);if(!v)throw new Error('Shift-JISに変換できない文字があります：「'+x+'」。UTF-8を選択してください。');b.push(...v)}return new Uint8Array(b)}
+async function copyText(s){try{await navigator.clipboard.writeText(s)}catch{let a=el('textarea');a.value=s;a.style.position='fixed';a.style.opacity='0';document.body.append(a);a.select();let ok=document.execCommand('copy');a.remove();if(!ok)throw new Error('クリップボードへのアクセスが許可されていません。')}}
+function splitLines(ctx,s,width,wrap){let res=[];for(let line of String(s).split(/\r\n|\r|\n/)){if(!wrap){let t=line;if(ctx.measureText(t).width>width){while(t&&ctx.measureText(t+'…').width>width)t=t.slice(0,-1);t+='…'}res.push(t);continue}let cur='';for(let ch of line){if(cur&&ctx.measureText(cur+ch).width>width){res.push(cur);cur=ch}else cur+=ch}res.push(cur)}return res.length?res:['']}
+function makePNG(){let o=getOutput(),all=o.h?[o.h,...o.data]:o.data;if(!all.length)throw new Error('出力する行がありません。');let fs=+$('fontsize').value,lh=Math.ceil(fs*1.5),wrap=$('wrap').checked,ctx=measureContext(),font=ctx.font,lines=[],heights=[];for(let i=0;i<all.length;i++){ctx.font=(o.h&&i===0?'600 ':'')+font;let r=all[i].map((s,c)=>splitLines(ctx,s,o.w[c]-18,wrap));lines.push(r);heights.push(Math.max(...r.map(x=>x.length))*lh+12)}let w=o.w.reduce((a,b)=>a+b,0)+1,h=heights.reduce((a,b)=>a+b,0)+1;let scale=Math.min(2,16000/w,16000/h,Math.sqrt(40000000/(w*h)));if(scale<0.7)throw new Error('画像が大きすぎます。範囲を絞るかPDF保存してください。');let canvas=el('canvas');canvas.width=Math.ceil(w*scale);canvas.height=Math.ceil(h*scale);ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.textBaseline='top';let y=0;for(let i=0;i<all.length;i++){let x=0,isHead=o.h&&i===0;ctx.fillStyle=isHead?'#eef1f4':i%2?'#fff':'#fafbfc';ctx.fillRect(0,y,w,heights[i]);ctx.font=(isHead?'600 ':'')+font;for(let c=0;c<o.w.length;c++){ctx.save();ctx.beginPath();ctx.rect(x,y,o.w[c],heights[i]);ctx.clip();ctx.fillStyle='#25313d';lines[i][c].forEach((l,k)=>ctx.fillText(l,x+9,y+6+k*lh));ctx.restore();ctx.strokeStyle='#cfd6de';ctx.strokeRect(x+.5,y+.5,o.w[c],heights[i]);x+=o.w[c]}y+=heights[i]}return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('PNGを生成できませんでした。')),'image/png'))}
+function printTable(){let o=getOutput(),area=$('printArea');area.replaceChildren();area.className=$('wrap').checked?'':'nowrap';area.style.setProperty('--printsize',Math.max(7,+$('fontsize').value*.75)+'pt');let t=el('table'),cg=el('colgroup'),sum=o.w.reduce((a,b)=>a+b,0);o.w.forEach(w=>{let c=el('col');c.style.width=(100*w/sum)+'%';cg.append(c)});t.append(cg);if(o.h){let th=el('thead'),r=el('tr');o.h.forEach(v=>r.append(el('th','',v)));th.append(r);t.append(th)}let tb=el('tbody');o.data.forEach(row=>{let tr=el('tr');row.forEach(v=>tr.append(el('td','',v)));tb.append(tr)});t.append(tb);area.append(t);window.print()}
+function guard(fn){return async()=>{try{await fn()}catch(e){status(e.message);alert(e.message)}}}
+$('open').onclick=$('openempty').onclick=()=>$('file').click();$('file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
+window.addEventListener('dragenter',e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();dragDepth++;document.body.classList.add('dragging')}});window.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files'))e.preventDefault()});window.addEventListener('dragleave',e=>{dragDepth=Math.max(0,dragDepth-1);if(!dragDepth)document.body.classList.remove('dragging')});window.addEventListener('drop',e=>{e.preventDefault();dragDepth=0;document.body.classList.remove('dragging');openFile(e.dataTransfer.files[0])});
+$('viewMode').onclick=()=>setMode(false);$('editMode').onclick=()=>setMode(true);$('search').oninput=()=>{clearSelection();render()};$('header').onchange=()=>{clearSelection();sort=null;render()};$('wrap').onchange=$('fontsize').onchange=()=>render();$('resetwidth').onclick=()=>resetWidths();
+for(let id of ['encoding','delimiter']){$(id).onfocus=()=>{$(id).dataset.before=$(id).value};$(id).onchange=async()=>{if(edited&&!confirm('元ファイルから再読込します。未保存の変更は失われます。よろしいですか？')){$(id).value=$(id).dataset.before||'auto';return}try{loadBytes(bytes,fileName)}catch(e){$(id).value=$(id).dataset.before||'auto';alert(e.message)}}}
+$('cancelcell').onclick=()=>$('celldialog').close();$('applycell').onclick=()=>{let {r,c}=cellTarget,v=$('cellinput').value;$('celldialog').close();if(rows[r][c]!==v){snapshot();rows[r][c]=v;changed()}};
+$('undo').onclick=()=>{let h=history.pop();if(!h)return;rows=h.rows;widths=h.widths;edited=h.edited;clearSelection();sort=null;setTitle();render()};
+$('addrow').onclick=()=>{snapshot();let pos=selection?visible[selection.p2]+1:rows.length;if(!rows.length&&headerOn())rows.push(Array(colCount()).fill(''));rows.splice(Math.max(dataStart(),pos),0,Array(colCount()).fill(''));changed()};
+$('delrow').onclick=()=>{if(!selection)return status('削除する行を選択してください。');let ids=new Set(visible.slice(selection.p1,selection.p2+1));snapshot();rows=rows.filter((_,i)=>!ids.has(i));changed()};
+$('addcol').onclick=()=>{snapshot();let c=selection?selection.c2+1:colCount();widths.splice(c,0,120);rows.forEach(r=>r.splice(c,0,''));changed()};
+$('delcol').onclick=()=>{if(!selection)return status('削除する列を選択してください。');let n=selection.c2-selection.c1+1;if(n>=colCount())return status('最低1列は残してください。');snapshot();widths.splice(selection.c1,n);rows.forEach(r=>r.splice(selection.c1,n));changed()};
+$('replace').onclick=()=>$('replacedialog').showModal();$('cancelreplace').onclick=()=>$('replacedialog').close();$('applyreplace').onclick=()=>{let f=$('findvalue').value,v=$('replacevalue').value;if(!f)return;let n=0;snapshot();for(let r of rows)for(let c=0;c<r.length;c++)if(r[c].includes(f)){r[c]=r[c].split(f).join(v);n++}$('replacedialog').close();if(n){changed();status(n+'セルを置換しました')}else{history.pop();status('該当なし')}};
+$('copytext').onclick=guard(async()=>{await copyText(serialize(getOutput(),'\t'));status('テキストをコピーしました')});
+$('savecsv').onclick=()=>{$('csvdialog').showModal()};$('cancelcsv').onclick=()=>$('csvdialog').close();$('exportcsv').onclick=guard(()=>{let o=getOutput(),s=serialize(o,','),e=$('outencoding').value,b=e==='sjis'?encodeSJIS(s):e==='bom'?'\uFEFF'+s:s;download(new Blob([b],{type:'text/csv'}),outName('csv'));$('csvdialog').close();status('CSVを書き出しました（元ファイルは変更されません）')});
+$('savepng').onclick=guard(async()=>{download(await makePNG(),outName('png'));status('PNGを書き出しました')});
+$('copypng').onclick=guard(async()=>{if(!navigator.clipboard?.write||!window.ClipboardItem)throw new Error('このブラウザは画像コピーに対応していません。PNG保存を使ってください。');let pending=makePNG();await navigator.clipboard.write([new ClipboardItem({'image/png':pending})]);status('画像をコピーしました')});
+$('print').onclick=guard(printTable);
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')||document.querySelector('dialog[open]'))return;if(e.key==='Escape'){clearSelection();paintSelection()}if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='c'&&selection&&!window.getSelection().toString()){e.preventDefault();let o,old=$('scope').value;$('scope').value='selection';try{o=getOutput();copyText(serialize(o,'\t')).then(()=>status('選択範囲をコピーしました')).catch(x=>status(x.message))}finally{$('scope').value=old}}if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&editMode&&history.length){e.preventDefault();$('undo').click()}});
+document.addEventListener('paste',e=>{if(!editMode||!selection||e.target.matches('input,textarea,select')||document.querySelector('dialog[open]'))return;let text=e.clipboardData?.getData('text/plain');if(text===undefined)return;try{let rr=text.includes('\t')?parseCSV(text,'\t'):text.split(/\r\n|\r|\n/).map(v=>[v]);if(!rr.length)return;e.preventDefault();snapshot();let start=selection.p1,c0=selection.c1;let n=rr.reduce((m,r)=>Math.max(m,r.length),0);while(colCount()<c0+n){widths.push(120);rows.forEach(r=>r.push(''))}for(let i=0;i<rr.length;i++){let ri=visible[start+i];if(ri===undefined){ri=rows.length;rows.push(Array(colCount()).fill(''))}rr[i].forEach((v,j)=>rows[ri][c0+j]=v)}changed();status('貼り付けました')}catch(x){status(x.message)}});
+window.addEventListener('beforeunload',e=>{if(edited){e.preventDefault();e.returnValue=''}});
+render();
+</script>
+</body></html>
